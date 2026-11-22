@@ -11,5 +11,5 @@ database_id = "1f6f63cc-628b-4689-9ca9-6d0767bc5d73"
 
 [vars]
 # Validación del JWT de Cloudflare Access (ver README). Rellena ambos en el panel o aquí.
-ACCESS_TEAM_DOMAIN = ""   # p. ej. "ittai.cloudflareaccess.com"
-ACCESS_AUD = ""           # "Application Audience (AUD) Tag" de la aplicación de Access
+ACCESS_TEAM_DOMAIN = "bitcld.cloudflareaccess.com"   # solo el host, sin https:// (el código añade https://)
+ACCESS_AUD = "f10a8d0dfc46eb51dc25c84524eb06332bb2565f48434db53e9fbe124926ca96"   # Application Audience (AUD) Tag

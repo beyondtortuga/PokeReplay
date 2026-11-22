@@ -18,5 +18,6 @@ database_id = "1f6f63cc-628b-4689-9ca9-6d0767bc5d73"
 # Listas de reproducción del canal Pokémon TV → temporada a la que pertenecen.
 # Ejemplo: PLAYLISTS = '{"PLxxxxxxxxxxxxxxxx": 11, "PLyyyyyyyyyyyyyyyy": 12}'
 PLAYLISTS = '{"PLcVo6_-BE45A": 11}'
-# Secreto opcional (recomendado): npx wrangler secret put YT_API_KEY
-# Con clave usa YouTube Data API v3 (todas las entradas + duración); sin clave, el feed RSS (últimos 15 vídeos, sin duración).
+# Secreto OBLIGATORIO en la práctica: npx wrangler secret put YT_API_KEY
+# Con clave usa YouTube Data API v3 (todas las entradas + duración). Sin clave usa el feed RSS de la lista,
+# que devuelve los 15 PRIMEROS vídeos (E1–E15), no los últimos, así que no detectaría episodios nuevos.
