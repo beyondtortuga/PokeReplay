@@ -3,7 +3,7 @@
    - NUNCA intercepta /api/ ni /cdn-cgi/ (Cloudflare Access) ni otros dominios (YouTube).
    - Navegaciones: red primero (así Cloudflare Access puede redirigir al login); si no hay red, index.html cacheado.
    - Solo guarda respuestas 200 del propio origen que no vengan de una redirección (evita cachear la pantalla de login). */
-var VERSION = 'pr-v3.1-2026-11-21';
+var VERSION = 'pr-v3.4-2026-11-22';
 var SHELL = ['/', '/index.html', '/css/app.css', '/js/theme.js', '/js/store.js', '/js/app.js', '/data/episodes.json',
   '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
