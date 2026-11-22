@@ -1,0 +1,2 @@
+# Copia a .dev.vars SOLO para pruebas locales (nunca en producción)
+ALLOW_INSECURE_DEV=1
