@@ -1,0 +1,1 @@
+try{var t=localStorage.getItem('pokereplay-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;else if(matchMedia('(prefers-color-scheme: light)').matches)document.documentElement.dataset.theme='light';}catch(e){}
