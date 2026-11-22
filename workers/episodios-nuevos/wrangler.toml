@@ -1,0 +1,22 @@
+# PokéReplay v3 · Worker programado (las Pages Functions no admiten cron, por eso va aparte)
+# Despliegue: cd workers/episodios-nuevos && npx wrangler deploy
+name = "pokereplay-episodios-nuevos"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false   # sin URL pública: solo se ejecuta por cron
+
+[triggers]
+crons = ["0 6 1 * *"]  # día 1 de cada mes a las 06:00 UTC
+
+# La MISMA base de datos D1 que usa Pages (mismo database_id)
+[[d1_databases]]
+binding = "DB"
+database_name = "pokereplay"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[vars]
+# Listas de reproducción del canal Pokémon TV → temporada a la que pertenecen.
+# Ejemplo: PLAYLISTS = '{"PLxxxxxxxxxxxxxxxx": 11, "PLyyyyyyyyyyyyyyyy": 12}'
+PLAYLISTS = "{}"
+# Secreto opcional (recomendado): npx wrangler secret put YT_API_KEY
+# Con clave usa YouTube Data API v3 (todas las entradas + duración); sin clave, el feed RSS (últimos 15 vídeos, sin duración).
