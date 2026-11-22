@@ -1,0 +1,15 @@
+# PokéReplay v3 · configuración de Cloudflare Pages (+ Pages Functions en functions/)
+name = "pokereplay"
+compatibility_date = "2026-11-01"
+pages_build_output_dir = "public"
+
+# Base de datos D1 (créala con: npx wrangler d1 create pokereplay y pega aquí su database_id)
+[[d1_databases]]
+binding = "DB"
+database_name = "pokereplay"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[vars]
+# Validación del JWT de Cloudflare Access (ver README). Rellena ambos en el panel o aquí.
+ACCESS_TEAM_DOMAIN = ""   # p. ej. "ittai.cloudflareaccess.com"
+ACCESS_AUD = ""           # "Application Audience (AUD) Tag" de la aplicación de Access
