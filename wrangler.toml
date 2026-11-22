@@ -7,7 +7,7 @@ pages_build_output_dir = "public"
 [[d1_databases]]
 binding = "DB"
 database_name = "pokereplay"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "1f6f63cc-628b-4689-9ca9-6d0767bc5d73"
 
 [vars]
 # Validación del JWT de Cloudflare Access (ver README). Rellena ambos en el panel o aquí.

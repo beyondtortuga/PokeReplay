@@ -12,11 +12,11 @@ crons = ["0 6 1 * *"]  # día 1 de cada mes a las 06:00 UTC
 [[d1_databases]]
 binding = "DB"
 database_name = "pokereplay"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "1f6f63cc-628b-4689-9ca9-6d0767bc5d73"
 
 [vars]
 # Listas de reproducción del canal Pokémon TV → temporada a la que pertenecen.
 # Ejemplo: PLAYLISTS = '{"PLxxxxxxxxxxxxxxxx": 11, "PLyyyyyyyyyyyyyyyy": 12}'
-PLAYLISTS = "{}"
+PLAYLISTS = '{"PLcVo6_-BE45A": 11}'
 # Secreto opcional (recomendado): npx wrangler secret put YT_API_KEY
 # Con clave usa YouTube Data API v3 (todas las entradas + duración); sin clave, el feed RSS (últimos 15 vídeos, sin duración).
