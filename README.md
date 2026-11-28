@@ -40,10 +40,11 @@ El progreso se guarda cada pocos segundos mientras ves un episodio. KV gratis so
 - El punto verde de la barra superior indica el estado: verde = sincronizado; amarillo = sincronizando; rojo = sin conexión, servidor caído o sesión de Access caducada (en ese caso, recarga).
 - **Migración**: si el navegador tiene el progreso de la v1 (clave `pokeflix-library-v1`), se importa una sola vez y solo en la **primera cuenta** que entra (marca `pokereplay-v3-claimed`).
 - **Idioma (v3.5)**: interfaz **EN / ES** con selector en la barra superior. Se guarda en `localStorage["pokereplay-lang"]`; si no hay nada guardado, manda el idioma del navegador (`es*` → ES, el resto → EN) y se actualiza `<html lang>`. Rutas sin cambios (`#/watch/…`, `#/season/N`, `#/search/…`, `#/watchlist`, `#/favorites`).
-  - `public/js/i18n.js`: textos de la interfaz en los dos idiomas (`PRI18n.t(clave, {vars})`; los de `index.html` llevan `data-i18n`, `data-i18n-html` o `data-i18n-attr`). Para añadir un texto: una clave en `en` y otra en `es`.
+  - `public/js/i18n.v351.js`: textos de la interfaz en los dos idiomas (`PRI18n.t(clave, {vars})`; los de `index.html` llevan `data-i18n`, `data-i18n-html` o `data-i18n-attr`). Para añadir un texto: una clave en `en` y otra en `es`.
   - `public/data/episodes.es.json`: nombres de temporadas y regiones/sagas y título oficial de **España** de cada episodio (clave = ID de vídeo de YouTube), generado desde WikiDex con `work/i18n/build-es.py` (`fetch.mjs` descarga las listas con Chrome headless, `parse.py` las convierte a `wikidex_rows.json`). Solo se descarga si el idioma es ES; si falla, se ve el inglés.
   - Los episodios nuevos que añade el Worker (título de YouTube, en inglés) se muestran con su título original también en ES; para traducirlos, añade su ID a `episodes.es.json`.
   - Los vídeos siguen siendo los de YouTube (audio en inglés). El manifest de la PWA no cambia de idioma.
+  - **v3.5.1**: los archivos que cambian (`app.v351.js`, `i18n.v351.js`, `app.v351.css`) llevan la versión en el nombre. Así, si queda un service worker antiguo (que sirve JS desde la caché), el HTML nuevo pide una ruta que no está en esa caché y el selector EN/ES funciona en la primera visita, sin recargar.
 
 ## Puesta en marcha (una sola vez)
 
