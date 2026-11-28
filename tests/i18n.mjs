@@ -160,11 +160,11 @@ const swv = await p.evaluate(async () => { const r = await navigator.serviceWork
 assert.ok(swv.active && /\/sw\.js$/.test(swv.script));
 await p.waitForTimeout(1500);
 const caches_ = await p.evaluate(async () => { const o = {}; for (const k of await caches.keys()) o[k] = (await (await caches.open(k)).keys()).map((r) => new URL(r.url).pathname); return o; });
-assert.deepEqual(Object.keys(caches_), ['pr-v3.5-2026-11-28']);
-const c = caches_['pr-v3.5-2026-11-28'];
-for (const f of ['/js/i18n.js', '/data/episodes.es.json', '/data/episodes.json', '/js/app.js', '/']) assert.ok(c.includes(f), 'no cacheado: ' + f);
+assert.deepEqual(Object.keys(caches_), ['pr-v3.5.1-2026-11-28']);
+const c = caches_['pr-v3.5.1-2026-11-28'];
+for (const f of ['/js/i18n.v351.js', '/data/episodes.es.json', '/data/episodes.json', '/js/app.v351.js', '/']) assert.ok(c.includes(f), 'no cacheado: ' + f);
 assert.ok(!c.some((x) => x.startsWith('/api/')));
-ok('PWA: manifest válido (crossorigin=use-credentials, maskable 512), sw activo, una sola caché pr-v3.5-2026-11-28 con i18n.js y episodes.es.json precacheados y sin /api');
+ok('PWA: manifest válido (crossorigin=use-credentials, maskable 512), sw activo, una sola caché pr-v3.5.1-2026-11-28 con i18n.v351.js, app.v351.js y episodes.es.json precacheados y sin /api');
 const before = errors.length;
 await A.ctx.setOffline(true); await p.goto(BASE + '/'); await p.reload(); await p.waitForSelector('.hero', { timeout: 10000 });
 assert.ok(/Temporadas/.test(await p.textContent('main')) && /Siguiente episodio|Continuar viendo/.test(await p.textContent('.hero')) && /Ash/.test(await p.textContent('main')));

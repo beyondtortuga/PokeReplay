@@ -1,10 +1,11 @@
-/* PokéReplay v3.5 · service worker
+/* PokéReplay v3.5.1 · service worker
+   - Los JS/CSS versionados (app.v351.js, etc.) evitan que un service worker antiguo sirva JS viejo con el HTML nuevo (caché primero + ignoreSearch).
    - Precachea la app (HTML, CSS, JS, datos, iconos) para abrirla sin conexión.
    - NUNCA intercepta /api/ ni /cdn-cgi/ (Cloudflare Access) ni otros dominios (YouTube).
    - Navegaciones: red primero (así Cloudflare Access puede redirigir al login); si no hay red, index.html cacheado.
    - Solo guarda respuestas 200 del propio origen que no vengan de una redirección (evita cachear la pantalla de login). */
-var VERSION = 'pr-v3.5-2026-11-28';
-var SHELL = ['/', '/index.html', '/css/app.css', '/js/theme.js', '/js/i18n.js', '/js/store.js', '/js/app.js', '/data/episodes.json', '/data/episodes.es.json',
+var VERSION = 'pr-v3.5.1-2026-11-28';
+var SHELL = ['/', '/index.html', '/css/app.v351.css', '/js/theme.js', '/js/i18n.v351.js', '/js/store.js', '/js/app.v351.js', '/data/episodes.json', '/data/episodes.es.json',
   '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {
