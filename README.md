@@ -39,7 +39,11 @@ El progreso se guarda cada pocos segundos mientras ves un episodio. KV gratis so
 - Los cambios pendientes se envían a `POST /api/sync` (cada ~15 s viendo un episodio, al pausar, al cambiar de pestaña con `sendBeacon` y al recuperar la conexión). Cada registro lleva su marca de tiempo y en el servidor gana el más reciente.
 - El punto verde de la barra superior indica el estado: verde = sincronizado; amarillo = sincronizando; rojo = sin conexión, servidor caído o sesión de Access caducada (en ese caso, recarga).
 - **Migración**: si el navegador tiene el progreso de la v1 (clave `pokeflix-library-v1`), se importa una sola vez y solo en la **primera cuenta** que entra (marca `pokereplay-v3-claimed`).
-- **Idioma**: la interfaz está en inglés (rutas `#/watch/…`, `#/season/N`, `#/search/…`, `#/watchlist`, `#/favorites`); este README sigue en español.
+- **Idioma (v3.5)**: interfaz **EN / ES** con selector en la barra superior. Se guarda en `localStorage["pokereplay-lang"]`; si no hay nada guardado, manda el idioma del navegador (`es*` → ES, el resto → EN) y se actualiza `<html lang>`. Rutas sin cambios (`#/watch/…`, `#/season/N`, `#/search/…`, `#/watchlist`, `#/favorites`).
+  - `public/js/i18n.js`: textos de la interfaz en los dos idiomas (`PRI18n.t(clave, {vars})`; los de `index.html` llevan `data-i18n`, `data-i18n-html` o `data-i18n-attr`). Para añadir un texto: una clave en `en` y otra en `es`.
+  - `public/data/episodes.es.json`: nombres de temporadas y regiones/sagas y título oficial de **España** de cada episodio (clave = ID de vídeo de YouTube), generado desde WikiDex con `work/i18n/build-es.py` (`fetch.mjs` descarga las listas con Chrome headless, `parse.py` las convierte a `wikidex_rows.json`). Solo se descarga si el idioma es ES; si falla, se ve el inglés.
+  - Los episodios nuevos que añade el Worker (título de YouTube, en inglés) se muestran con su título original también en ES; para traducirlos, añade su ID a `episodes.es.json`.
+  - Los vídeos siguen siendo los de YouTube (audio en inglés). El manifest de la PWA no cambia de idioma.
 
 ## Puesta en marcha (una sola vez)
 
@@ -115,6 +119,7 @@ npx wrangler pages dev --port 8788
 curl -H "Cf-Access-Authenticated-User-Email: yo@example.com" http://127.0.0.1:8788/api/state
 # Pruebas en Chrome headless (con pages dev arrancado):
 CHROME=/ruta/a/chrome node tests/e2e.mjs
+SHOTS=../capturas CHROME=/ruta/a/chrome node tests/i18n.mjs   # selector EN/ES (v3.5); en local pon ACCESS_TEAM_DOMAIN= y ACCESS_AUD= vacíos en .dev.vars
 ```
 
 ## Atajos de teclado
