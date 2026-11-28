@@ -1,9 +1,10 @@
 /* PokéReplay v3 · interfaz (vanilla JS, sin build) */
 (function () {
   'use strict';
-  var Store = window.PRStore;
+  var Store = window.PRStore, I18N = window.PRI18n, T = I18N.t;
   var $main = document.getElementById('main');
   var D = { seasons: [], regions: [], episodes: [], byVid: {}, byKey: {}, bySeason: {} };
+  var ES = null; // /data/episodes.es.json (nombres de temporadas/regiones y títulos en español); null hasta que se necesita
   var NEW_DAYS = 30;
   var player = null, playerVid = null, ytReady = null, saveTick = null, played = false;
 
@@ -13,9 +14,15 @@
   function thumb(v, hq) { return 'https://i.ytimg.com/vi/' + v + (hq ? '/hqdefault.jpg' : '/mqdefault.jpg'); }
   function fmt(sec) { sec = Math.max(0, Math.floor(sec || 0)); var m = Math.floor(sec / 60), s = sec % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
   function durSec(d) { if (!d) return 0; var p = d.split(':').map(Number); return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p[0] * 60 + (p[1] || 0); }
-  function seasonName(n) { var s = D.seasons.find(function (x) { return x.n === n; }); return s ? s.name : 'Season ' + n; }
+  function isES() { return I18N.lang === 'es' && !!ES; }
+  function seasonNameEn(n) { var s = D.seasons.find(function (x) { return x.n === n; }); return s ? s.name : 'Season ' + n; }
+  function seasonName(n) { return (isES() && ES.seasons[n]) || seasonNameEn(n); }
   function region(n) { return D.regions.find(function (r) { return n >= r.from && n <= r.to; }); }
-  function code(ep) { return 'S' + ep.s + ' · E' + ep.e; }
+  function regionName(r) { return (isES() && ES.regions[r.id] && ES.regions[r.id].region) || r.region; }
+  function sagaName(r) { return (isES() && ES.regions[r.id] && ES.regions[r.id].saga) || r.saga; }
+  // Título que se muestra: en ES el oficial de España si existe; los episodios nuevos de D1/Worker (título de YouTube en inglés) se quedan como llegan
+  function title(ep) { return (isES() && ES.titles[ep.v]) || ep.t; }
+  function code(ep) { return T('sAbbr') + ep.s + ' · E' + ep.e; }
   function prog(v) { return Store.state.progress[v]; }
   function pct(ep) {
     var p = prog(ep.v); if (!p) return 0; if (p.w) return 100;
@@ -42,13 +49,20 @@
     D.episodes.forEach(function (ep) {
       D.byVid[ep.v] = ep; D.byKey[ep.s + ':' + ep.e] = ep;
       (D.bySeason[ep.s] = D.bySeason[ep.s] || []).push(ep);
-      ep._q = norm(ep.t + ' s' + ep.s + ' t' + ep.s + ' e' + ep.e + ' ' + ep.s + 'x' + ep.e + ' ' + seasonName(ep.s));
+      // la búsqueda entiende los dos idiomas (títulos y temporadas en inglés y, si están cargados, en español)
+      ep._q = norm(ep.t + ' ' + (ES && ES.titles[ep.v] || '') + ' s' + ep.s + ' t' + ep.s + ' e' + ep.e + ' ' + ep.s + 'x' + ep.e + ' ' + seasonNameEn(ep.s) + ' ' + (ES && ES.seasons[ep.s] || ''));
     });
   }
   function loadData() {
     return fetch('/data/episodes.json').then(function (r) { return r.json(); }).then(function (j) {
-      D.seasons = j.seasons; D.regions = j.regions; D.episodes = j.episodes; index();
-    });
+      D.seasons = j.seasons; D.regions = j.regions; D.episodes = j.episodes;
+    }).then(loadES).then(index);
+  }
+  // Traducciones de datos: solo se descargan si el idioma es ES (si falla, se muestra el original en inglés)
+  function loadES() {
+    if (I18N.lang !== 'es' || ES) return Promise.resolve();
+    return fetch('/data/episodes.es.json').then(function (r) { if (!r.ok) throw 0; return r.json(); })
+      .then(function (j) { ES = j; }).catch(function () {});
   }
   // Episodios nuevos guardados por el Worker mensual en D1 (sin redeploy)
   function loadExtra() {
@@ -72,28 +86,28 @@
   function card(ep, opts) {
     opts = opts || {};
     var p = pct(ep), pr = prog(ep.v), w = pr && pr.w;
-    var badges = (isNew(ep) ? '<span class="badge new">New</span>' : '') + (w ? '<span class="badge seen">' + ICON.check + 'Watched</span>' : '');
+    var badges = (isNew(ep) ? '<span class="badge new">' + T('badgeNew') + '</span>' : '') + (w ? '<span class="badge seen">' + ICON.check + T('badgeSeen') + '</span>' : '');
     return '<article class="card' + (opts.wide ? ' wide' : '') + '">' +
-      '<a class="card-link" href="#/watch/' + ep.v + '" aria-label="' + esc(code(ep) + ': ' + ep.t) + '">' +
+      '<a class="card-link" href="#/watch/' + ep.v + '" aria-label="' + esc(code(ep) + ': ' + title(ep)) + '">' +
       '<div class="thumb"><img loading="lazy" decoding="async" alt="" src="' + thumb(ep.v, opts.wide) + '">' +
       '<span class="play-ov" aria-hidden="true">' + ICON.play + '</span>' +
       (ep.d ? '<span class="dur">' + esc(ep.d) + '</span>' : '') + '<div class="badges">' + badges + '</div>' +
       (p > 0 && p < 100 ? '<span class="bar"><i style="width:' + p + '%"></i></span>' : '') + '</div>' +
-      '<div class="meta"><span class="code">' + code(ep) + (opts.remain && pr && pr.d ? ' · ' + fmt(pr.d - pr.p) + ' left' : '') + '</span>' +
-      '<h3>' + esc(ep.t) + '</h3></div></a>' +
+      '<div class="meta"><span class="code">' + code(ep) + (opts.remain && pr && pr.d ? ' · ' + T('left', { t: fmt(pr.d - pr.p) }) : '') + '</span>' +
+      '<h3>' + esc(title(ep)) + '</h3></div></a>' +
       '<div class="card-actions">' + listBtn('watchlist', ep.v, true) + listBtn('favorites', ep.v, true) + '</div></article>';
   }
   function listBtn(list, v, small) {
     var on = Store.inList(list, v);
-    var label = list === 'watchlist' ? (on ? 'In Watchlist' : 'Watchlist') : (on ? 'Favorite' : 'Favorite');
-    var aria = list === 'watchlist' ? (on ? 'Remove from Watchlist' : 'Add to Watchlist') : (on ? 'Remove from Favorites' : 'Add to Favorites');
+    var label = list === 'watchlist' ? T(on ? 'listWatchlistOn' : 'listWatchlist') : T('listFavorite');
+    var aria = list === 'watchlist' ? T(on ? 'removeWatchlist' : 'addWatchlist') : T(on ? 'removeFavorite' : 'addFavorite');
     var icon = list === 'watchlist' ? (on ? ICON.check : ICON.plus) : ICON.heart;
     return '<button type="button" class="chip' + (small ? ' sm' : '') + (on ? ' on' : '') + ' ' + list + '" data-list="' + list + '" data-v="' + v + '" aria-pressed="' + on + '" aria-label="' + aria + '" title="' + aria + '">' + icon + (small ? '' : '<span>' + label + '</span>') + '</button>';
   }
   function row(title, eps, opts) {
     if (!eps.length) return '';
     opts = opts || {};
-    return '<section class="row"><div class="row-head"><h2>' + esc(title) + '</h2>' + (opts.more ? '<a class="more" href="' + opts.more + '">See all</a>' : '') + '</div>' +
+    return '<section class="row"><div class="row-head"><h2>' + esc(title) + '</h2>' + (opts.more ? '<a class="more" href="' + opts.more + '">' + T('seeAll') + '</a>' : '') + '</div>' +
       '<div class="scroller" role="list">' + eps.map(function (ep) { return '<div role="listitem">' + card(ep, opts) + '</div>'; }).join('') + '</div></section>';
   }
   function grid(eps, opts) { return '<div class="grid">' + eps.map(function (ep) { return card(ep, opts); }).join('') + '</div>'; }
@@ -122,28 +136,28 @@
     if (c) {
       var p = prog(c.v), started = p && p.p > 15 && !p.w;
       html += '<section class="hero"><div class="hero-in">' +
-        '<p class="eyebrow">' + (started ? 'Continue watching' : 'Up next') + '</p>' +
-        '<h1>' + esc(c.t) + '</h1><p class="hero-sub">' + code(c) + ' · ' + esc(seasonName(c.s)) + (started ? ' · at ' + fmt(p.p) : '') + '</p>' +
+        '<p class="eyebrow">' + T(started ? 'continueWatching' : 'upNext') + '</p>' +
+        '<h1>' + esc(title(c)) + '</h1><p class="hero-sub">' + code(c) + ' · ' + esc(seasonName(c.s)) + (started ? T('atTime', { t: fmt(p.p) }) : '') + '</p>' +
         (started ? '<div class="hero-bar"><i style="width:' + pct(c) + '%"></i></div>' : '') +
-        '<div class="hero-actions"><a class="btn primary" href="#/watch/' + c.v + '">' + ICON.play + (started ? 'Resume' : 'Play now') + '</a>' + listBtn('watchlist', c.v) + '</div></div>' +
+        '<div class="hero-actions"><a class="btn primary" href="#/watch/' + c.v + '">' + ICON.play + T(started ? 'resume' : 'playNow') + '</a>' + listBtn('watchlist', c.v) + '</div></div>' +
         '<img class="hero-img" alt="" src="' + thumb(c.v, true) + '"></section>';
     } else {
       var first = D.episodes[0];
-      html += '<section class="hero welcome"><div class="hero-in"><p class="eyebrow">Welcome</p>' +
-        '<h1>Every Pokémon episode, from the very first one</h1><p class="hero-sub">' + D.episodes.length + ' episodes across ' + Object.keys(D.bySeason).length + ' seasons. Your progress is saved to the second and synced across your devices.</p>' +
-        '<div class="hero-actions"><a class="btn primary" href="#/watch/' + first.v + '">' + ICON.play + 'Start with episode 1</a></div></div>' +
+      html += '<section class="hero welcome"><div class="hero-in"><p class="eyebrow">' + T('welcome') + '</p>' +
+        '<h1>' + T('welcomeH') + '</h1><p class="hero-sub">' + T('welcomeSub', { n: D.episodes.length, m: Object.keys(D.bySeason).length }) + '</p>' +
+        '<div class="hero-actions"><a class="btn primary" href="#/watch/' + first.v + '">' + ICON.play + T('startEp1') + '</a></div></div>' +
         '<img class="hero-img" alt="" src="' + thumb(first.v, true) + '"></section>';
     }
     var ip = inProgress().filter(function (e) { return !c || e.v !== c.v; }).slice(0, 12);
-    html += row('Keep watching', ip, { remain: true });
+    html += row(T('keepWatching'), ip, { remain: true });
     var nuevos = D.episodes.filter(isNew);
-    html += row('New episodes', nuevos);
-    html += row('Watchlist', Store.listItems('watchlist').map(function (v) { return D.byVid[v]; }).filter(Boolean).slice(0, 12), { more: '#/watchlist' });
+    html += row(T('newEpisodes'), nuevos);
+    html += row(T('listWatchlist'), Store.listItems('watchlist').map(function (v) { return D.byVid[v]; }).filter(Boolean).slice(0, 12), { more: '#/watchlist' });
     var cs = currentSeason(), seps = D.bySeason[cs] || [];
     var startIdx = 0;
     if (c && c.s === cs) startIdx = Math.max(0, seps.indexOf(c) - 1);
-    html += row('Season ' + cs + ' · ' + seasonName(cs), seps.slice(startIdx).concat(seps.slice(0, startIdx)).slice(0, 16), { more: '#/season/' + cs });
-    html += '<section class="row"><div class="row-head"><h2>Seasons</h2></div>' + seasonsGrid() + '</section>';
+    html += row(T('seasonRow', { n: cs, name: seasonName(cs) }), seps.slice(startIdx).concat(seps.slice(0, startIdx)).slice(0, 16), { more: '#/season/' + cs });
+    html += '<section class="row"><div class="row-head"><h2>' + T('seasons') + '</h2></div>' + seasonsGrid() + '</section>';
     return html;
   }
   function seasonsGrid() {
@@ -156,12 +170,12 @@
       g.list.push(n);
     });
     groups.forEach(function (g) {
-      out += '<div class="region"><h3>' + (g.r ? esc(g.r.region) + ' <span>' + esc(g.r.saga) + '</span>' : 'Other') + '</h3><div class="seasons">';
+      out += '<div class="region"><h3>' + (g.r ? esc(regionName(g.r)) + ' <span>' + esc(sagaName(g.r)) + '</span>' : T('otherRegion')) + '</h3><div class="seasons">';
       g.list.forEach(function (n) {
         var eps = D.bySeason[n], seen = eps.filter(function (e) { var p = prog(e.v); return p && p.w; }).length;
         var cover = eps[Math.min(eps.length - 1, 4)].v;
-        out += '<a class="season" href="#/season/' + n + '"><img loading="lazy" alt="" src="' + thumb(cover) + '"><span class="s-num">S' + n + '</span>' +
-          '<span class="s-body"><b>' + esc(seasonName(n)) + '</b><small>' + eps.length + ' episodes' + (seen ? ' · ' + seen + ' watched' : '') + '</small>' +
+        out += '<a class="season" href="#/season/' + n + '"><img loading="lazy" alt="" src="' + thumb(cover) + '"><span class="s-num">' + T('sAbbr') + n + '</span>' +
+          '<span class="s-body"><b>' + esc(seasonName(n)) + '</b><small>' + T('episodes', { n: eps.length }) + (seen ? ' · ' + T('watchedN', { n: seen }) : '') + '</small>' +
           '<span class="s-bar"><i style="width:' + Math.round(seen / eps.length * 100) + '%"></i></span></span></a>';
       });
       out += '</div></div>';
@@ -173,44 +187,44 @@
     if (!eps) return viewNotFound();
     var nums = Object.keys(D.bySeason).map(Number).sort(function (a, b) { return a - b; }), i = nums.indexOf(n), r = region(n);
     var seen = eps.filter(function (e) { var p = prog(e.v); return p && p.w; }).length;
-    return '<div class="page-head"><p class="eyebrow">' + (r ? esc(r.region + ' · ' + r.saga) : 'Season') + '</p><h1>Season ' + n + ': ' + esc(seasonName(n)) + '</h1>' +
-      '<p class="muted">' + eps.length + ' episodes · ' + seen + ' watched</p><div class="pager">' +
-      (i > 0 ? '<a class="btn ghost" href="#/season/' + nums[i - 1] + '">' + ICON.prev + 'S' + nums[i - 1] + '</a>' : '') +
-      (i < nums.length - 1 ? '<a class="btn ghost" href="#/season/' + nums[i + 1] + '">S' + nums[i + 1] + ICON.next + '</a>' : '') + '</div></div>' + grid(eps);
+    return '<div class="page-head"><p class="eyebrow">' + (r ? esc(regionName(r) + ' · ' + sagaName(r)) : T('season')) + '</p><h1>' + esc(T('seasonH', { n: n, name: seasonName(n) })) + '</h1>' +
+      '<p class="muted">' + T('episodes', { n: eps.length }) + ' · ' + T('watchedN', { n: seen }) + '</p><div class="pager">' +
+      (i > 0 ? '<a class="btn ghost" href="#/season/' + nums[i - 1] + '">' + ICON.prev + T('sAbbr') + nums[i - 1] + '</a>' : '') +
+      (i < nums.length - 1 ? '<a class="btn ghost" href="#/season/' + nums[i + 1] + '">' + T('sAbbr') + nums[i + 1] + ICON.next + '</a>' : '') + '</div></div>' + grid(eps);
   }
   function viewSearch(q) {
     var words = norm(q).split(/\s+/).filter(Boolean);
     var res = words.length ? D.episodes.filter(function (ep) { return words.every(function (w) { return ep._q.indexOf(w) >= 0; }); }) : [];
-    return '<div class="page-head"><p class="eyebrow">Search</p><h1>“' + esc(q) + '”</h1><p class="muted">' + res.length + ' result' + (res.length === 1 ? '' : 's') + '</p></div>' +
-      (res.length ? grid(res.slice(0, 120)) : '<p class="empty">No matching episodes. Try another word, “s3” or “3x12”.</p>');
+    return '<div class="page-head"><p class="eyebrow">' + T('search') + '</p><h1>“' + esc(q) + '”</h1><p class="muted">' + T('results', { n: res.length }) + '</p></div>' +
+      (res.length ? grid(res.slice(0, 120)) : '<p class="empty">' + T('noResults') + '</p>');
   }
   function viewList(list) {
-    var title = list === 'watchlist' ? 'Watchlist' : 'Favorites';
+    var ttl = list === 'watchlist' ? T('listWatchlist') : T('favorites');
     var eps = Store.listItems(list).map(function (v) { return D.byVid[v]; }).filter(Boolean);
-    return '<div class="page-head"><p class="eyebrow">Your library</p><h1>' + title + '</h1><p class="muted">' + eps.length + ' episode' + (eps.length === 1 ? '' : 's') + ' · synced across all your devices</p></div>' +
-      (eps.length ? grid(eps) : '<p class="empty">' + (list === 'watchlist' ? 'Nothing saved yet. Tap “+” on any episode to add it.' : 'No favorites yet. Tap the heart on any episode.') + '</p>');
+    return '<div class="page-head"><p class="eyebrow">' + T('library') + '</p><h1>' + ttl + '</h1><p class="muted">' + T('episodes', { n: eps.length }) + ' · ' + T('synced') + '</p></div>' +
+      (eps.length ? grid(eps) : '<p class="empty">' + T(list === 'watchlist' ? 'emptyWatchlist' : 'emptyFavorites') + '</p>');
   }
-  function viewNotFound() { return '<div class="page-head"><h1>Not found</h1><p><a class="btn" href="#/">Back to home</a></p></div>'; }
+  function viewNotFound() { return '<div class="page-head"><h1>' + T('notFound') + '</h1><p><a class="btn" href="#/">' + T('backHome') + '</a></p></div>'; }
 
   function viewWatch(ep) {
     var list = D.bySeason[ep.s], i = list.indexOf(ep), prev = D.episodes[D.episodes.indexOf(ep) - 1], next = nextAfter(ep);
     var p = prog(ep.v), auto = localStorage.getItem('pokereplay-autonext') !== '0';
     return '<div class="watch"><div class="player-col"><div class="player-wrap"><div id="player"></div></div>' +
-      '<div class="w-info"><p class="eyebrow"><a href="#/season/' + ep.s + '">Season ' + ep.s + ' · ' + esc(seasonName(ep.s)) + '</a></p>' +
-      '<h1>' + esc(ep.e + '. ' + ep.t) + '</h1>' +
-      '<p class="muted" id="resumeInfo">' + (p && p.p > 15 && !p.w ? 'Resuming at ' + fmt(p.p) : (p && p.w ? 'You have watched this one' : (ep.d ? 'Duration ' + ep.d : ''))) + '</p>' +
+      '<div class="w-info"><p class="eyebrow"><a href="#/season/' + ep.s + '">' + esc(T('seasonRow', { n: ep.s, name: seasonName(ep.s) })) + '</a></p>' +
+      '<h1>' + esc(ep.e + '. ' + title(ep)) + '</h1>' +
+      '<p class="muted" id="resumeInfo">' + (p && p.p > 15 && !p.w ? T('resuming', { t: fmt(p.p) }) : (p && p.w ? T('watchedThis') : (ep.d ? T('duration', { d: ep.d }) : ''))) + '</p>' +
       '<div class="w-actions">' +
-      (prev ? '<a class="btn ghost" href="#/watch/' + prev.v + '" aria-label="Previous episode">' + ICON.prev + 'Previous</a>' : '') +
-      (next ? '<a class="btn ghost" href="#/watch/' + next.v + '" aria-label="Next episode">Next' + ICON.next + '</a>' : '') +
+      (prev ? '<a class="btn ghost" href="#/watch/' + prev.v + '" aria-label="' + T('prevAria') + '">' + ICON.prev + T('prev') + '</a>' : '') +
+      (next ? '<a class="btn ghost" href="#/watch/' + next.v + '" aria-label="' + T('nextAria') + '">' + T('next') + ICON.next + '</a>' : '') +
       listBtn('watchlist', ep.v) + listBtn('favorites', ep.v) +
-      '<button type="button" class="chip" id="markSeen" aria-pressed="' + !!(p && p.w) + '">' + ICON.check + '<span>' + (p && p.w ? 'Watched' : 'Mark as watched') + '</span></button>' +
-      '<label class="switch"><input type="checkbox" id="autoNext"' + (auto ? ' checked' : '') + '><span></span>Autoplay next</label></div>' +
-      '<p class="kbd-help muted">Shortcuts: <kbd>K</kbd> pause · <kbd>J</kbd>/<kbd>L</kbd> ±10 s · <kbd>N</kbd>/<kbd>P</kbd> next/previous · <kbd>/</kbd> search</p></div></div>' +
-      '<aside class="up-next" aria-label="Episodes in this season"><h2>Season ' + ep.s + '</h2><ol>' +
+      '<button type="button" class="chip" id="markSeen" aria-pressed="' + !!(p && p.w) + '">' + ICON.check + '<span>' + T(p && p.w ? 'watched' : 'markWatched') + '</span></button>' +
+      '<label class="switch"><input type="checkbox" id="autoNext"' + (auto ? ' checked' : '') + '><span></span>' + T('autoNext') + '</label></div>' +
+      '<p class="kbd-help muted">' + T('shortcuts') + '</p></div></div>' +
+      '<aside class="up-next" aria-label="' + T('seasonEpisodes') + '"><h2>' + T('season') + ' ' + ep.s + '</h2><ol>' +
       list.map(function (x) {
         var px = pct(x);
         return '<li' + (x === ep ? ' class="cur" aria-current="true"' : '') + '><a href="#/watch/' + x.v + '"><span class="mini"><img loading="lazy" alt="" src="' + thumb(x.v) + '">' +
-          (px > 0 ? '<span class="bar"><i style="width:' + px + '%"></i></span>' : '') + '</span><span><small>E' + x.e + (isNew(x) ? ' · <b class="new-t">New</b>' : '') + '</small>' + esc(x.t) + '</span></a></li>';
+          (px > 0 ? '<span class="bar"><i style="width:' + px + '%"></i></span>' : '') + '</span><span><small>E' + x.e + (isNew(x) ? ' · <b class="new-t">' + T('badgeNew') + '</b>' : '') + '</small>' + esc(title(x)) + '</span></a></li>';
       }).join('') + '</ol></aside></div>';
   }
 
@@ -253,14 +267,14 @@
             if (e.data === 0) {
               Store.setProgress(ep.v, 0, player.getDuration(), true); Store.schedule(300);
               var n = nextAfter(ep);
-              if (n && document.getElementById('autoNext') && document.getElementById('autoNext').checked) { toast('Up next: ' + n.t); setTimeout(function () { location.hash = '#/watch/' + n.v; }, 1200); }
+              if (n && document.getElementById('autoNext') && document.getElementById('autoNext').checked) { toast(T('toastUpNext', { t: title(n) })); setTimeout(function () { location.hash = '#/watch/' + n.v; }, 1200); }
             }
           },
-          onError: function () { var i = document.getElementById('resumeInfo'); if (i) i.innerHTML = 'This video is not available right now. <a href="https://www.youtube.com/watch?v=' + ep.v + '" target="_blank" rel="noopener">Open on YouTube</a>'; }
+          onError: function () { var i = document.getElementById('resumeInfo'); if (i) i.innerHTML = T('videoUnavailable', { v: ep.v }); }
         }
       });
     }).catch(function () {
-      document.getElementById('player').outerHTML = '<div class="player-fallback"><p>Could not load the player (are you offline?).</p></div>';
+      document.getElementById('player').outerHTML = '<div class="player-fallback"><p>' + T('playerFail') + '</p></div>';
     });
   }
 
@@ -272,20 +286,20 @@
   }
   var lastRoute = '';
   function render(soft) {
-    var h = decodeURIComponent(location.hash.replace(/^#\/?/, '')), m, html, title = 'PokéReplay', navName = '';
+    var h = decodeURIComponent(location.hash.replace(/^#\/?/, '')), m, html, pageTitle = 'PokéReplay', navName = '';
     if (!soft || !/^watch\//.test(h)) destroyPlayer();
     if ((m = h.match(/^watch\/([A-Za-z0-9_-]{11})$/)) && D.byVid[m[1]]) {
       var ep = D.byVid[m[1]];
       if (soft && playerVid === ep.v) return; // no recargar el vídeo por cambios de datos
-      destroyPlayer(); html = viewWatch(ep); title = ep.t + ' · PokéReplay';
-    } else if ((m = h.match(/^season\/(\d+)$/))) { html = viewSeason(+m[1]); title = 'Season ' + m[1] + ' · PokéReplay'; }
-    else if ((m = h.match(/^search\/(.*)$/))) { html = viewSearch(m[1]); title = 'Search · PokéReplay'; }
-    else if (h === 'watchlist') { html = viewList('watchlist'); navName = 'watchlist'; title = 'Watchlist · PokéReplay'; }
-    else if (h === 'favorites') { html = viewList('favorites'); navName = 'favorites'; title = 'Favorites · PokéReplay'; }
+      destroyPlayer(); html = viewWatch(ep); pageTitle = title(ep) + ' · PokéReplay';
+    } else if ((m = h.match(/^season\/(\d+)$/))) { html = viewSeason(+m[1]); pageTitle = T('season') + ' ' + m[1] + ' · PokéReplay'; }
+    else if ((m = h.match(/^search\/(.*)$/))) { html = viewSearch(m[1]); pageTitle = T('search') + ' · PokéReplay'; }
+    else if (h === 'watchlist') { html = viewList('watchlist'); navName = 'watchlist'; pageTitle = T('listWatchlist') + ' · PokéReplay'; }
+    else if (h === 'favorites') { html = viewList('favorites'); navName = 'favorites'; pageTitle = T('favorites') + ' · PokéReplay'; }
     else if (h === '' ) { html = viewHome(); navName = 'home'; }
     else html = viewNotFound();
     var scrollY = window.scrollY;
-    $main.innerHTML = html; document.title = title; setNav(navName);
+    $main.innerHTML = html; document.title = pageTitle; setNav(navName);
     if (soft) window.scrollTo(0, scrollY);
     else { window.scrollTo(0, 0); if (lastRoute) $main.focus({ preventScroll: true }); }
     lastRoute = h;
@@ -300,7 +314,7 @@
     if (b) {
       e.preventDefault();
       var on = Store.toggleList(b.dataset.list, b.dataset.v);
-      toast(b.dataset.list === 'watchlist' ? (on ? 'Added to Watchlist' : 'Removed from Watchlist') : (on ? 'Added to Favorites' : 'Removed from Favorites'));
+      toast(T(b.dataset.list === 'watchlist' ? (on ? 'toastAddWatchlist' : 'toastRemoveWatchlist') : (on ? 'toastAddFavorite' : 'toastRemoveFavorite')));
       return;
     }
     if (e.target.closest('#markSeen')) {
@@ -340,24 +354,43 @@
   window.addEventListener('hashchange', function () { render(); });
   window.addEventListener('pagehide', function () { savePos(true); });
 
-  var SYNC_TXT = { idle: 'Not synced yet', syncing: 'Syncing…', ok: 'Synced', offline: 'Offline · saved on this device', error: 'Server unavailable · saved on this device', auth: 'Session expired · reload to sign in' };
+  function updateSync() {
+    var el = document.getElementById('sync'); el.dataset.s = Store.status; el.title = T('sync_' + Store.status);
+    el.querySelector('.sr').textContent = el.title;
+  }
+  function updateWho() { var who = document.getElementById('who'); who.textContent = Store.account ? T('signedIn', { e: Store.account }) : ''; }
   Store.on(function (what) {
-    if (what === 'status') {
-      var el = document.getElementById('sync'); el.dataset.s = Store.status; el.title = SYNC_TXT[Store.status] || '';
-      el.querySelector('.sr').textContent = el.title;
-    }
-    if (what === 'status' || what === 'account') { var who = document.getElementById('who'); who.textContent = Store.account ? 'Signed in as ' + Store.account : ''; }
+    if (what === 'status') updateSync();
+    if (what === 'status' || what === 'account') updateWho();
     if (what === 'account' && $main.innerHTML) { destroyPlayer(); render(true); }
     if (what === 'remote' || what === 'lists') render(true);
+  });
+
+  // ---------- idioma (EN / ES) ----------
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-lang]');
+    if (b && b.dataset.lang !== I18N.lang) I18N.setLang(b.dataset.lang);
+  });
+  I18N.on(function () {
+    loadES().then(function () {
+      index(); updateSync(); updateWho();
+      if (!D.episodes.length) return;
+      var m = location.hash.match(/^#\/watch\/([A-Za-z0-9_-]{11})$/);
+      if (m && playerVid === m[1] && D.byVid[m[1]]) { // con el vídeo en marcha: cambia solo los textos, sin recargar el reproductor
+        var ep = D.byVid[m[1]], tmp = document.createElement('div'); tmp.innerHTML = viewWatch(ep);
+        ['.w-info', '.up-next'].forEach(function (sel) { var o = $main.querySelector(sel), n = tmp.querySelector(sel); if (o && n) o.replaceWith(n); });
+        document.title = title(ep) + ' · PokéReplay';
+      } else render(true);
+    });
   });
 
   // ---------- arranque ----------
   loadData().then(function () { return Store.init(D.byKey); }).then(function (migrated) {
     render();
-    if (migrated) toast('Imported your previous progress (' + migrated + ' episodes)');
+    if (migrated) toast(T('toastImported', { n: migrated }));
     Store.sync();
     loadExtra().then(function (n) { if (n) render(true); });
-  }).catch(function () { $main.innerHTML = '<p class="empty">Could not load the episodes. Check your connection and reload.</p>'; });
+  }).catch(function () { $main.innerHTML = '<p class="empty">' + T('loadFail') + '</p>'; });
 
   if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
     if ('serviceWorker' in navigator) window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
