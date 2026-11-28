@@ -46,6 +46,10 @@ kbd{font:600 11px/1 var(--font);padding:3px 6px;border:1px solid var(--line);bor
 .nav a:hover{color:var(--fg);background:var(--surface)}
 .nav a[aria-current=page]{color:var(--fg);background:var(--surface-2)}
 .tools{display:flex;align-items:center;gap:8px;margin-left:auto}
+.lang{display:inline-flex;padding:3px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
+.lang button{border:0;background:none;color:var(--muted);font:700 12px/1 var(--font);letter-spacing:.04em;padding:8px 11px;border-radius:999px;cursor:pointer;transition:background .2s,color .2s}
+.lang button:hover{color:var(--fg)}
+.lang button[aria-pressed=true]{background:var(--accent);color:#fff}
 .icon-btn{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--fg);cursor:pointer;transition:transform .2s var(--ease),background .2s}
 .icon-btn:hover{background:var(--surface-2);transform:rotate(-12deg)}
 .sync{display:grid;place-items:center;width:28px;height:28px}
